@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bizpilot</title>
+<style>
+body{font-family:sans-serif;margin:0;background:#f4f6f8;color:#222}
+header{background:#0b5fff;color:#fff;padding:16px;font-size:20px;font-weight:bold}
+main{padding:12px;max-width:600px;margin:auto}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
+input,button{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px;border:1px solid #ccc;border-radius:6px}
+button{background:#0b5fff;color:#fff;border:0}
+.item{border-top:1px solid #eee;padding:8px 0}
+.paid{color:green}.unpaid{color:#c60}
+.small{width:auto;padding:6px 10px;font-size:14px}
+</style></head><body>
+<header>Bizpilot</header>
+<main>
+<div class="card"><h3>New booking</h3>
+<input id="bn" placeholder="Customer name">
+<input id="bs" placeholder="Service">
+<input id="bd" type="date">
+<input id="bt" type="time">
+<button onclick="addBooking()">Add booking</button>
+<div id="bl"></div></div>
+<div class="card"><h3>New invoice</h3>
+<input id="ic" placeholder="Customer name">
+<input id="ide" placeholder="Description">
+<input id="ia" type="number" placeholder="Amount">
+<button onclick="addInvoice()">Add invoice</button>
+<div id="il"></div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path,method,body){
+  const r=await fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error||"Error");
+  return j;
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+async function load(){
+  const b=await api("/bookings"),i=await api("/invoices");
+  $("bl").innerHTML=b.map(x=>'<div class="item"><b>'+esc(x.customerName)+'</b> - '+esc(x.service)+'<br>'+esc(x.date)+' '+esc(x.time)+'</div>').join("")||"<p>No bookings yet</p>";
+  $("il").innerHTML=i.map(x=>'<div class="item"><b>'+esc(x.customerName)+'</b> - '+esc(x.description)+'<br>$'+x.amount+' <span class="'+x.status+'">'+x.status+'</span>'+(x.status==="unpaid"?' <button class="small" onclick="pay('+x.id+')">Mark paid</button>':'')+'</div>').join("")||"<p>No invoices yet</p>";
+}
+async function addBooking(){
+  try{
+    await api("/bookings","POST",{customerName:$("bn").value,service:$("bs").value,date:$("bd").value,time:$("bt").value});
+    ["bn","bs","bd","bt"].forEach(k=>$(k).value="");
+    load();
+  }catch(e){alert(e.message)}
+}
+async function addInvoice(){
+  try{
+    await api("/invoices","POST",{customerName:$("ic").value,description:$("ide").value,amount:Number($("ia").value)});
+    ["ic","ide","ia"].forEach(k=>$(k).value="");
+    load();
+  }catch(e){alert(e.message)}
+}
+async function pay(id){await api("/invoices/"+id+"/paid","PATCH");load()}
+load();
+</script>
+</body></html>
