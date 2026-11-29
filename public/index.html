@@ -65,3 +65,61 @@ function show(){
   $("app").style.display=on?"block":"none";
   $("out").style.display=on?"inline-block":"none";
   $("who").textContent=on?bi
+    }
+function toggleMode(){
+  mode=mode==="login"?"signup":"login";
+  const s=mode==="signup";
+  $("atitle").textContent=s?"Create account":"Log in";
+  $("abn").style.display=s?"block":"none";
+  $("abtn").textContent=s?"Create account":"Log in";
+  $("aswitch").textContent=s?"Already have an account? Log in":"New here? Create an account";
+  $("msg").textContent="";
+}
+async function submitAuth(){
+  $("msg").textContent="";
+  try{
+    const body={email:$("ae").value,password:$("ap").value};
+    if(mode==="signup")body.businessName=$("abn").value;
+    const j=await api(mode==="signup"?"/signup":"/login","POST",body);
+    token=j.token;biz=j.businessName;
+    localStorage.setItem("bp_token",token);
+    localStorage.setItem("bp_biz",biz);
+    $("ap").value="";
+    show();
+    load();
+  }catch(e){$("msg").textContent=e.message}
+}
+function logout(){
+  token="";biz="";
+  localStorage.removeItem("bp_token");
+  localStorage.removeItem("bp_biz");
+  $("bl").innerHTML="";$("il").innerHTML="";
+  show();
+}
+async function load(){
+  if(!token)return;
+  try{
+    const b=await api("/bookings"),i=await api("/invoices");
+    $("bl").innerHTML=b.length?b.map(x=>'<div class="item"><b>'+esc(x.customerName)+'</b> - '+esc(x.service)+'<br>'+esc(x.date)+' '+esc(x.time)+'</div>').join(""):"No bookings yet";
+    $("il").innerHTML=i.length?i.map(x=>'<div class="item"><b>'+esc(x.customerName)+'</b> - '+esc(x.description)+'<br>$'+esc(x.amount)+' <span class="'+esc(x.status)+'">'+esc(x.status)+'</span> '+(x.status==="unpaid"?'<button class="small" onclick="pay('+Number(x.id)+')">Mark paid</button>':'')+'</div>').join(""):"No invoices yet";
+  }catch(e){}
+}
+async function addBooking(){
+  try{
+    await api("/bookings","POST",{customerName:$("bn").value,service:$("bs").value,date:$("bd").value,time:$("bt").value});
+    ["bn","bs","bd","bt"].forEach(k=>$(k).value="");
+    load();
+  }catch(e){alert(e.message)}
+}
+async function addInvoice(){
+  try{
+    await api("/invoices","POST",{customerName:$("ic").value,description:$("ide").value,amount:Number($("ia").value)});
+    ["ic","ide","ia"].forEach(k=>$(k).value="");
+    load();
+  }catch(e){alert(e.message)}
+}
+async function pay(id){await api("/invoices/"+id+"/paid","PATCH");load()}
+show();
+load();
+</script>
+</body></html>
