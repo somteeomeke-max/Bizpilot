@@ -3,18 +3,32 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bizpilot</title>
 <style>
-body{font-family:sans-serif;margin:0;background:#f4f6f8;color:#222}
-header{background:#0b5fff;color:#fff;padding:16px;font-size:20px;font-weight:bold}
-main{padding:12px;max-width:600px;margin:auto}
-.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
-input,button{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px;border:1px solid #ccc;border-radius:6px}
-button{background:#0b5fff;color:#fff;border:0}
+body{font-family:sans-serif;margin:0;background:#f4f6f8}
+header{background:#0b5fff;color:#fff;padding:16px;font-size:20px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;gap:8px}
+main{padding:12px;max-width:600px;margin:0 auto}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px;border-radius:8px;border:1px solid #ccc}
+button{background:#0b5fff;color:#fff;border:none}
 .item{border-top:1px solid #eee;padding:8px 0}
 .paid{color:green}.unpaid{color:#c60}
-.small{width:auto;padding:6px 10px;font-size:14px}
+.small{width:auto;padding:6px 10px;font-size:14px;margin:4px 0}
+.link{background:none;color:#0b5fff;border:none;width:auto;padding:4px;text-decoration:underline;font-size:15px}
+#who{font-size:15px;font-weight:normal}
+#out{background:rgba(255,255,255,.2);color:#fff}
+#msg{color:#c00;min-height:20px;font-size:15px}
 </style></head><body>
-<header>Bizpilot</header>
+<header><span>Bizpilot</span><span id="who"></span><button id="out" class="small" onclick="logout()" style="display:none">Log out</button></header>
 <main>
+<div id="auth" class="card" style="display:none">
+<h3 id="atitle">Log in</h3>
+<input id="abn" placeholder="Business name" style="display:none">
+<input id="ae" type="email" placeholder="Email">
+<input id="ap" type="password" placeholder="Password">
+<div id="msg"></div>
+<button id="abtn" onclick="submitAuth()">Log in</button>
+<button class="link" id="aswitch" onclick="toggleMode()">New here? Create an account</button>
+</div>
+<div id="app" style="display:none">
 <div class="card"><h3>New booking</h3>
 <input id="bn" placeholder="Customer name">
 <input id="bs" placeholder="Service">
@@ -28,36 +42,26 @@ button{background:#0b5fff;color:#fff;border:0}
 <input id="ia" type="number" placeholder="Amount">
 <button onclick="addInvoice()">Add invoice</button>
 <div id="il"></div></div>
+</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
+let token=localStorage.getItem("bp_token")||"";
+let biz=localStorage.getItem("bp_biz")||"";
+let mode="login";
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function api(path,method,body){
-  const r=await fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const h={"Content-Type":"application/json"};
+  if(token)h.Authorization="Bearer "+token;
+  const r=await fetch(path,{method:method||"GET",headers:h,body:body?JSON.stringify(body):undefined});
   const j=await r.json();
-  if(!r.ok)throw new Error(j.error||"Error");
+  if(r.status===401&&token){logout();throw new Error(j.error||"Please log in")}
+  if(!r.ok)throw new Error(j.error||"Something went wrong");
   return j;
 }
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-async function load(){
-  const b=await api("/bookings"),i=await api("/invoices");
-  $("bl").innerHTML=b.map(x=>'<div class="item"><b>'+esc(x.customerName)+'</b> - '+esc(x.service)+'<br>'+esc(x.date)+' '+esc(x.time)+'</div>').join("")||"<p>No bookings yet</p>";
-  $("il").innerHTML=i.map(x=>'<div class="item"><b>'+esc(x.customerName)+'</b> - '+esc(x.description)+'<br>$'+x.amount+' <span class="'+x.status+'">'+x.status+'</span>'+(x.status==="unpaid"?' <button class="small" onclick="pay('+x.id+')">Mark paid</button>':'')+'</div>').join("")||"<p>No invoices yet</p>";
-}
-async function addBooking(){
-  try{
-    await api("/bookings","POST",{customerName:$("bn").value,service:$("bs").value,date:$("bd").value,time:$("bt").value});
-    ["bn","bs","bd","bt"].forEach(k=>$(k).value="");
-    load();
-  }catch(e){alert(e.message)}
-}
-async function addInvoice(){
-  try{
-    await api("/invoices","POST",{customerName:$("ic").value,description:$("ide").value,amount:Number($("ia").value)});
-    ["ic","ide","ia"].forEach(k=>$(k).value="");
-    load();
-  }catch(e){alert(e.message)}
-}
-async function pay(id){await api("/invoices/"+id+"/paid","PATCH");load()}
-load();
-</script>
-</body></html>
+function show(){
+  const on=!!token;
+  $("auth").style.display=on?"none":"block";
+  $("app").style.display=on?"block":"none";
+  $("out").style.display=on?"inline-block":"none";
+  $("who").textContent=on?bi
