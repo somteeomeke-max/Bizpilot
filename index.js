@@ -200,6 +200,81 @@ app.patch("/invoices/:id/paid", auth, async (req, res) => {
     console.error(e);
     res.status(500).json({ error: "Server error" });
   }
+});app.delete("/bookings/:id", auth, async (req, res) => {
+  try {
+    const r = await pool.query(
+      "DELETE FROM bookings WHERE id = $1 AND user_id = $2",
+      [Number(req.params.id), req.userId]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ error: "Booking not found" });
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.delete("/invoices/:id", auth, async (req, res) => {
+  try {
+    const r = await pool.query(
+      "DELETE FROM invoices WHERE id = $1 AND user_id = $2",
+      [Number(req.params.id), req.userId]
+    );
+    if (r.rowCount === 0) {
+      return res.status(404).json({ error: "Invoice not found" });
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.put("/bookings/:id", auth, async (req, res) => {
+  const { customerName, service, date, time } = req.body || {};
+  if (!customerName || !service || !date || !time) {
+    return res
+      .status(400)
+      .json({ error: "customerName, service, date and time are required" });
+  }
+  try {
+    const r = await pool.query(
+      'UPDATE bookings SET "customerName" = $1, service = $2, date = $3, time = $4 WHERE id = $5 AND user_id = $6 RETURNING *',
+      [customerName, service, date, time, Number(req.params.id), req.userId]
+    );
+    if (r.rows.length === 0) {
+      return res.status(404).json({ error: "Booking not found" });
+    }
+    res.json(r.rows[0]);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+app.put("/invoices/:id", auth, async (req, res) => {
+  const { customerName, description, amount } = req.body || {};
+  const amt = Number(amount);
+  if (!customerName || !description || !Number.isFinite(amt) || amt <= 0) {
+    return res.status(400).json({
+      error: "customerName, description and a valid amount are required",
+    });
+  }
+  try {
+    const r = await pool.query(
+      'UPDATE invoices SET "customerName" = $1, description = $2, amount = $3 WHERE id = $4 AND user_id = $5 RETURNING *',
+      [customerName, description, amt, Number(req.params.id), req.userId]
+    );
+    if (r.rows.length === 0) {
+      return res.status(404).json({ error: "Invoice not found" });
+    }
+    res.json(r.rows[0]);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Server error" });
+  }
 });
 
 const PORT = process.env.PORT || 3000;
